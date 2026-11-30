@@ -15,6 +15,7 @@ DEFAULT_SETTINGS = {
     "upscaler": DEFAULT_UPSCALER,
     "rotation": 0,
     "digital_zoom": 1,
+    "upscale_only": False,
 }
 
 def normalize_settings(raw, previous=None):
@@ -45,6 +46,11 @@ def normalize_settings(raw, previous=None):
     digital_zoom = source.get("digital_zoom", 1)
     if type(digital_zoom) is not int or digital_zoom not in DIGITAL_ZOOM_LEVELS:
         raise ValueError("Digital zoom is not supported.")
+    upscale_only = source.get("upscale_only", False)
+    if not isinstance(upscale_only, bool):
+        raise ValueError("Upscale-only mode must be a boolean.")
+    if upscale_only and not upscale:
+        raise ValueError("Upscale-only mode requires upscaling.")
     return {
         "prompt": prompt,
         "steps": steps,
@@ -53,5 +59,6 @@ def normalize_settings(raw, previous=None):
         "upscaler": upscaler,
         "rotation": rotation,
         "digital_zoom": digital_zoom,
+        "upscale_only": upscale_only,
     }
 

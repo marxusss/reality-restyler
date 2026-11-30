@@ -407,63 +407,70 @@ class Runtime:
             scale = settings["resolution"] / max(width, height)
             target_width = max(16, round(width * scale / 16) * 16)
             target_height = max(16, round(height * scale / 16) * 16)
-            source = source.resize((target_width, target_height), Image.Resampling.BICUBIC)
+            if not settings["upscale_only"] or max(source.size) > settings["resolution"]:
+                source = source.resize((target_width, target_height), Image.Resampling.BICUBIC)
             preprocess_ms = (time.perf_counter() - preprocess_started) * 1000.0
             import torch
             torch.cuda.set_device(self._device_index)
             generation_started = time.perf_counter()
-            prompt_cache_miss = settings["prompt"] not in self._prompt_cache
-            prompt_started = time.perf_counter()
-            embeds, ids = self._encode_prompt(settings["prompt"])
-            prompt_encode_ms = (time.perf_counter() - prompt_started) * 1000.0
-            generator = torch.Generator(device=f"cuda:{self._device_index}").manual_seed(0)
-            pipe = self._pipe
-            original_encode = pipe.encode_prompt
-            had_override = "encode_prompt" in pipe.__dict__
-            previous_override = pipe.__dict__.get("encode_prompt")
-            def cached_encode_prompt(
-                prompt=None,
-                device=None,
-                num_images_per_prompt=1,
-                prompt_embeds=None,
-                max_sequence_length=PROMPT_TOKEN_LIMIT,
-                text_encoder_out_layers=(9, 18, 27),
-            ):
-                if prompt is None and num_images_per_prompt == 1 and prompt_embeds is embeds:
-                    return embeds, ids
-                return original_encode(
-                    prompt=prompt,
-                    device=device,
-                    num_images_per_prompt=num_images_per_prompt,
-                    prompt_embeds=prompt_embeds,
-                    max_sequence_length=max_sequence_length,
-                    text_encoder_out_layers=text_encoder_out_layers,
-                )
-            pipe.encode_prompt = cached_encode_prompt
-            pipeline_started = time.perf_counter()
-            try:
-                with torch.inference_mode():
-                    output = pipe(
-                        prompt_embeds=embeds,
-                        image=[source],
-                        num_inference_steps=settings["steps"],
-                        guidance_scale=1.0,
-                        height=target_height,
-                        width=target_width,
-                        generator=generator,
-                        output_type="pil",
-                        max_sequence_length=PROMPT_TOKEN_LIMIT,
-                    ).images[0]
-            finally:
-                if had_override:
-                    pipe.encode_prompt = previous_override
-                else:
-                    try:
-                        del pipe.encode_prompt
-                    except AttributeError:
-                        pass
-            pipeline_ms = (time.perf_counter() - pipeline_started) * 1000.0
-            model_ms = (time.perf_counter() - generation_started) * 1000.0
+            if settings["upscale_only"]:
+                output = source
+                prompt_cache_miss = False
+                prompt_encode_ms = 0.0
+                pipeline_ms = 0.0
+            else:
+                prompt_cache_miss = settings["prompt"] not in self._prompt_cache
+                prompt_started = time.perf_counter()
+                embeds, ids = self._encode_prompt(settings["prompt"])
+                prompt_encode_ms = (time.perf_counter() - prompt_started) * 1000.0
+                generator = torch.Generator(device=f"cuda:{self._device_index}").manual_seed(0)
+                pipe = self._pipe
+                original_encode = pipe.encode_prompt
+                had_override = "encode_prompt" in pipe.__dict__
+                previous_override = pipe.__dict__.get("encode_prompt")
+                def cached_encode_prompt(
+                    prompt=None,
+                    device=None,
+                    num_images_per_prompt=1,
+                    prompt_embeds=None,
+                    max_sequence_length=PROMPT_TOKEN_LIMIT,
+                    text_encoder_out_layers=(9, 18, 27),
+                ):
+                    if prompt is None and num_images_per_prompt == 1 and prompt_embeds is embeds:
+                        return embeds, ids
+                    return original_encode(
+                        prompt=prompt,
+                        device=device,
+                        num_images_per_prompt=num_images_per_prompt,
+                        prompt_embeds=prompt_embeds,
+                        max_sequence_length=max_sequence_length,
+                        text_encoder_out_layers=text_encoder_out_layers,
+                    )
+                pipe.encode_prompt = cached_encode_prompt
+                pipeline_started = time.perf_counter()
+                try:
+                    with torch.inference_mode():
+                        output = pipe(
+                            prompt_embeds=embeds,
+                            image=[source],
+                            num_inference_steps=settings["steps"],
+                            guidance_scale=1.0,
+                            height=target_height,
+                            width=target_width,
+                            generator=generator,
+                            output_type="pil",
+                            max_sequence_length=PROMPT_TOKEN_LIMIT,
+                        ).images[0]
+                finally:
+                    if had_override:
+                        pipe.encode_prompt = previous_override
+                    else:
+                        try:
+                            del pipe.encode_prompt
+                        except AttributeError:
+                            pass
+                pipeline_ms = (time.perf_counter() - pipeline_started) * 1000.0
+            model_ms = 0.0 if settings["upscale_only"] else (time.perf_counter() - generation_started) * 1000.0
             upscale_load_ms = 0.0
             upscale_compute_ms = 0.0
             upscaler_applied = False
@@ -517,7 +524,9 @@ class Runtime:
                 "upscaler": settings["upscaler"] if settings["upscale"] else "off",
                 "upscaler_applied": int(upscaler_applied),
             }
-            if prompt_cache_miss:
+            if settings["upscale_only"]:
+                pass
+            elif prompt_cache_miss:
                 self._cold_prompt_timing.record(
                     context={"token_limit": PROMPT_TOKEN_LIMIT},
                     prompt_encode_wall_ms=prompt_encode_ms,

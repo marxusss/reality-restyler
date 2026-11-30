@@ -17,6 +17,14 @@ needs_torch = unittest.skipUnless(HAS_TORCH, "needs torch, which this machine do
 
 
 class RuntimeSettingsTests(unittest.TestCase):
+    def test_upscale_only_validation(self):
+        settings = normalize_settings({"upscale_only": True})
+        self.assertTrue(settings["upscale_only"])
+        self.assertTrue(normalize_settings({"digital_zoom": 32}, settings)["upscale_only"])
+        for payload in ({"upscale_only": 1}, {"upscale_only": True, "upscale": False}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                normalize_settings(payload)
+
     def test_digital_zoom_levels_and_partial_updates(self):
         for zoom in (1, 8, 16, 24, 32, 64):
             with self.subTest(zoom=zoom):

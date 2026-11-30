@@ -35,7 +35,9 @@ let resolution = Number(resolutionValue.textContent);
 const lensBar = $("lensBar");
 const digitalZoomBar = $("digitalZoomBar");
 let digitalZoom = 1;
-const cameraInputResolution = () => digitalZoom === 1 ? resolution : 1920;
+let upscaleOnly = false;
+const upscaleOnlyButton = $("upscaleOnlyButton");
+const cameraInputResolution = () => digitalZoom === 1 && !upscaleOnly ? resolution : 1920;
 const upscaleButton = $("upscaleButton");
 const flashButton = $("flashButton");
 const cameraActions = $("cameraActions");
@@ -280,7 +282,8 @@ function readSettings() {
     resolution,
     upscale,
     rotation: currentRotation(),
-    digital_zoom: digitalZoom
+    digital_zoom: digitalZoom,
+    upscale_only: upscaleOnly
   };
 }
 
@@ -297,7 +300,7 @@ async function loadHostPreferences() {
     if (typeof settings.prompt === "string") promptInput.value = settings.prompt;
     if (Number.isInteger(settings.steps)) stepsInput.value = String(Math.max(1, Math.min(4, settings.steps)));
     selectResolution(settings.resolution);
-    if (typeof settings.upscale === "boolean") upscale = settings.upscale;
+    if (!upscaleOnly && typeof settings.upscale === "boolean") upscale = settings.upscale;
     showError("", "preferences");
   } catch (error) {
     showError(error.message || "Could not load saved settings.", "preferences");
@@ -1329,7 +1332,18 @@ quitModelButton.addEventListener("click", async () => {
   quitModelButton.disabled = false;
 });
 flashButton.addEventListener("click", () => void toggleFlash());
+upscaleOnlyButton.addEventListener("click", async () => {
+  if (busy || cameraChanging) return;
+  upscaleOnly = !upscaleOnly;
+  if (upscaleOnly) upscale = true;
+  upscaleOnlyButton.setAttribute("aria-pressed", String(upscaleOnly));
+  upscaleButton.setAttribute("aria-pressed", String(upscale));
+  upscaleButton.disabled = upscaleOnly;
+  await resizeWebRTCInput();
+  await applySettings();
+});
 upscaleButton.addEventListener("click", () => {
+  if (upscaleOnly) return;
   upscale = !upscale;
   upscaleButton.setAttribute("aria-pressed", String(upscale));
   void applySettings();
