@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from runtime import PROMPT_CACHE_SIZE, Runtime, combine_style_prompts
+from runtime import PROMPT_CACHE_SIZE, Runtime, combine_style_prompts, crop_digital_zoom
 from runtime_settings import DEFAULT_SETTINGS, normalize_settings
 from timing import TimingWindow
 
@@ -17,6 +17,26 @@ needs_torch = unittest.skipUnless(HAS_TORCH, "needs torch, which this machine do
 
 
 class RuntimeSettingsTests(unittest.TestCase):
+    def test_digital_zoom_levels_and_partial_updates(self):
+        for zoom in (1, 8, 16, 24, 32, 64):
+            with self.subTest(zoom=zoom):
+                settings = normalize_settings({"digital_zoom": zoom})
+                self.assertEqual(normalize_settings({"steps": 2}, settings)["digital_zoom"], zoom)
+        for zoom in (0, 2, 50, 65, 8.0, True, "8"):
+            with self.subTest(zoom=zoom), self.assertRaises(ValueError):
+                normalize_settings({"digital_zoom": zoom})
+
+    def test_digital_zoom_crops_center_before_resizing(self):
+        from PIL import Image
+        image = Image.new("RGB", (1920, 1080), "black")
+        image.paste((255, 0, 0), (945, 531, 975, 549))
+        self.assertIs(crop_digital_zoom(image, 1), image)
+        for zoom in (8, 16, 24, 32, 64):
+            crop = crop_digital_zoom(image, zoom)
+            self.assertEqual(crop.size, (round(1920 / zoom), round(1080 / zoom)))
+            self.assertEqual(crop.getpixel((crop.width // 2, crop.height // 2)), (255, 0, 0))
+        self.assertEqual(crop_digital_zoom(Image.new("RGB", (2, 3)), 64).size, (1, 1))
+
     def test_cpu_offload_is_explicitly_configured(self):
         import os
         from runtime import _cpu_offload_enabled

@@ -33,6 +33,9 @@ const increaseResolution = $("increaseResolution");
 const resolutions = [512, 640, 768, 896, 1024];
 let resolution = Number(resolutionValue.textContent);
 const lensBar = $("lensBar");
+const digitalZoomBar = $("digitalZoomBar");
+let digitalZoom = 1;
+const cameraInputResolution = () => digitalZoom === 1 ? resolution : 1920;
 const upscaleButton = $("upscaleButton");
 const flashButton = $("flashButton");
 const cameraActions = $("cameraActions");
@@ -215,6 +218,7 @@ function fitPrompt() {
 }
 
 function setPlayback(playing = false) {
+  digitalZoomBar.hidden = !playing;
   quitModelButton.textContent = runtimeLoaded ? "Unload model" : "Load model";
   const label = playing ? "Pause" : runtimeLoaded ? "Resume" : "Start";
   startButton.classList.toggle("playing", playing);
@@ -275,7 +279,8 @@ function readSettings() {
     steps: Number(stepsInput.value),
     resolution,
     upscale,
-    rotation: currentRotation()
+    rotation: currentRotation(),
+    digital_zoom: digitalZoom
   };
 }
 
@@ -501,7 +506,7 @@ function resizeWebRTCInput() {
   const active = peer;
   if (!active) return pendingInputResize;
   pendingInputResize = pendingInputResize.then(() => {
-    if (peer === active) return setWebRTCInputResolution(active, resolution);
+    if (peer === active) return setWebRTCInputResolution(active, cameraInputResolution());
   });
   return pendingInputResize;
 }
@@ -539,7 +544,7 @@ async function connectWebRTC() {
       }
     },
     offer: data => trackTransportRequest(request("/offer", data)),
-    resolution
+    resolution: cameraInputResolution()
   });
 }
 
@@ -654,7 +659,7 @@ async function sendLocalFrame() {
   localFramePending = true;
   try {
     localFrameSentAt = performance.now();
-    const frame = await encodeCameraFrame(output, localInputCanvas, localInputContext, resolution);
+    const frame = await encodeCameraFrame(output, localInputCanvas, localInputContext, cameraInputResolution());
     if (!started || localSocket !== socket || current !== generation) return;
     if (cameraChanging || track !== stream?.getVideoTracks()[0]) {
       localFramePending = false;
@@ -1389,6 +1394,19 @@ document.addEventListener("visibilitychange", async () => {
 window.addEventListener("pagehide", suspendForVisibility);
 window.addEventListener("pageshow", () => {
   if (!document.hidden) resumeAfterVisibility();
+});
+
+digitalZoomBar.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-digital-zoom]");
+  if (!button || !started || busy || cameraChanging) return;
+  const next = Number(button.dataset.digitalZoom);
+  if (next === digitalZoom) return;
+  digitalZoom = next;
+  for (const item of digitalZoomBar.querySelectorAll("button")) {
+    item.setAttribute("aria-pressed", String(item === button));
+  }
+  await resizeWebRTCInput();
+  await applySettings();
 });
 
 // A passive page never acquires or extends ownership of another camera.

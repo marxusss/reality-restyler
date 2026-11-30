@@ -1081,3 +1081,6 @@ body:has(#styleEditor[open]) #stylesDialog { visibility: hidden; }
   }
   .text-entry #stylesDialog .style-toolbar, .text-entry #styleCombineError { display: none; }
 }
+
+.digital-zoom-bar { gap: 5px; }
+.digital-zoom-bar .lens-button { border: 1px dashed rgba(255,255,255,.35); }

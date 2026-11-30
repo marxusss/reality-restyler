@@ -24,6 +24,14 @@
       </div>
       <div class="camera-controls">
         <div id="lensBar" class="lens-bar" role="group" aria-label="Camera lenses" hidden></div>
+        <div id="digitalZoomBar" class="lens-bar digital-zoom-bar" role="group" aria-label="Experimental digital zoom relative to selected camera lens" hidden>
+          <button class="lens-button" type="button" data-digital-zoom="1" aria-label="Digital zoom 1 times relative to lens" aria-pressed="true">1×</button>
+          <button class="lens-button" type="button" data-digital-zoom="8" aria-label="Digital zoom 8 times relative to lens" aria-pressed="false">8×</button>
+          <button class="lens-button" type="button" data-digital-zoom="16" aria-label="Digital zoom 16 times relative to lens" aria-pressed="false">16×</button>
+          <button class="lens-button" type="button" data-digital-zoom="24" aria-label="Digital zoom 24 times relative to lens" aria-pressed="false">24×</button>
+          <button class="lens-button" type="button" data-digital-zoom="32" aria-label="Digital zoom 32 times relative to lens" aria-pressed="false">32×</button>
+          <button class="lens-button" type="button" data-digital-zoom="64" aria-label="Digital zoom 64 times relative to lens" aria-pressed="false">64×</button>
+        </div>
         <div id="captureFileActions" class="capture-file-actions" hidden>
           <button id="saveCaptureButton" class="toggle-button" type="button">Save</button>
           <button id="discardCaptureButton" class="icon-button small" type="button" aria-label="Discard capture">

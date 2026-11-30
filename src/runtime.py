@@ -72,6 +72,17 @@ def combine_style_prompts(prompts):
         raise ValueError(f"These styles use {tokens} tokens. The limit is {PROMPT_TOKEN_LIMIT}.")
     return prompt, tokens
 
+def crop_digital_zoom(image, zoom):
+    if zoom == 1:
+        return image
+    width, height = image.size
+    crop_width = max(1, round(width / zoom))
+    crop_height = max(1, round(height / zoom))
+    left = (width - crop_width) // 2
+    top = (height - crop_height) // 2
+    return image.crop((left, top, left + crop_width, top + crop_height))
+
+
 class Runtime:
     def __init__(self):
         self._lock = threading.RLock()
@@ -389,7 +400,7 @@ class Runtime:
             preprocess_started = frame_started
             settings = self.settings()
             rotation = settings["rotation"]
-            source = image.convert("RGB")
+            source = crop_digital_zoom(image.convert("RGB"), settings["digital_zoom"])
             if rotation:
                 source = source.rotate(-rotation, expand=True)
             width, height = source.size

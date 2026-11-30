@@ -1,6 +1,7 @@
 import os
 
 RESOLUTIONS = (512, 640, 768, 896, 1024)
+DIGITAL_ZOOM_LEVELS = (1, 8, 16, 24, 32, 64)
 UPSCALER_IDS = ("compact2x", "spanv2x4")
 DEFAULT_UPSCALER = os.environ.get("REALITY_RESTYLE_UPSCALER_ID", "spanv2x4")
 if DEFAULT_UPSCALER not in UPSCALER_IDS:
@@ -13,6 +14,7 @@ DEFAULT_SETTINGS = {
     "upscale": True,
     "upscaler": DEFAULT_UPSCALER,
     "rotation": 0,
+    "digital_zoom": 1,
 }
 
 def normalize_settings(raw, previous=None):
@@ -40,6 +42,9 @@ def normalize_settings(raw, previous=None):
     rotation = source.get("rotation")
     if type(rotation) is not int or rotation not in (0, 90, 180, 270):
         raise ValueError("Rotation must be 0, 90, 180, or 270.")
+    digital_zoom = source.get("digital_zoom", 1)
+    if type(digital_zoom) is not int or digital_zoom not in DIGITAL_ZOOM_LEVELS:
+        raise ValueError("Digital zoom is not supported.")
     return {
         "prompt": prompt,
         "steps": steps,
@@ -47,5 +52,6 @@ def normalize_settings(raw, previous=None):
         "upscale": upscale,
         "upscaler": upscaler,
         "rotation": rotation,
+        "digital_zoom": digital_zoom,
     }
 
