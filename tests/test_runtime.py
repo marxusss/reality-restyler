@@ -25,6 +25,26 @@ class RuntimeSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 normalize_settings(payload)
 
+    @needs_torch
+    def test_upscale_only_bypasses_restyler_and_uses_native_crop(self):
+        from PIL import Image
+        runtime = Runtime()
+        runtime._pipe = object()
+        runtime.set_settings({"digital_zoom": 32, "upscale_only": True})
+        source = Image.new("RGB", (1920, 1080))
+        def fake_upscale(image, torch, upscaler_id, model):
+            self.assertEqual(image.size, (60, 34))
+            return image.resize((240, 136))
+        with patch("torch.cuda.set_device"), \
+             patch.object(runtime, "_encode_prompt") as prompt, \
+             patch.object(runtime, "_load_upscaler", return_value=object()), \
+             patch.object(runtime, "_upscale", side_effect=fake_upscale):
+            output = runtime.render(source)
+        prompt.assert_not_called()
+        self.assertEqual(output.size, (240, 136))
+        self.assertEqual(runtime.metrics()["model_ms"], 0.0)
+        self.assertTrue(runtime.metrics()["upscaler_applied"])
+
     def test_digital_zoom_levels_and_partial_updates(self):
         for zoom in (1, 8, 16, 24, 32, 64):
             with self.subTest(zoom=zoom):
